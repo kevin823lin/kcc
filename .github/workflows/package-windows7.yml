@@ -23,6 +23,7 @@ on:
 
 jobs:
   build:
+    if: github.repository == 'ciromattia/kcc' # This fork requires Python 3.11 or newer.
     runs-on: windows-2022
     env:
       WINDOWS_7: 1

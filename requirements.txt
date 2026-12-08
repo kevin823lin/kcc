@@ -1,6 +1,7 @@
 PySide6; platform_system != 'Windows'
 PySide6<6.10; platform_system == 'Windows'
 Pillow>=11.3.0
+comic-spread-matching==0.1.2
 psutil>=7.2.2
 requests>=2.34.2
 python-slugify>=9.1.3

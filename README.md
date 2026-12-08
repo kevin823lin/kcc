@@ -15,6 +15,9 @@ Pages display in fullscreen without margins,
 with proper fixed layout support.
 KCC runs on Windows, macOS, and Linux.
 
+This fork requires Python 3.11 or newer. Install its Python dependencies with
+`python -m pip install .` from the checkout. Windows 7 is not supported.
+
 Supported input formats include JPG/PNG image files in folders, archives like CBZ/EPUB, or PDF.
 
 Supported output formats include MOBI/AZW3, EPUB, KEPUB, CBZ, PDF, and folders of images.

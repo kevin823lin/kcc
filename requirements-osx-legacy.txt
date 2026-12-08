@@ -1,5 +1,6 @@
 PySide6==6.4.3
 Pillow>=11.3.0
+comic-spread-matching==0.1.2
 psutil>=7.2.2
 requests>=2.34.2
 python-slugify>=9.1.3
