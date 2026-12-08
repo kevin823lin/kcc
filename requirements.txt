@@ -1,6 +1,7 @@
 PySide6; platform_system != 'Windows'
 PySide6<6.10; platform_system == 'Windows'
 Pillow>=11.3.0
+comic-spread-matching @ git+https://github.com/kevin823lin/comic-spread-matching.git@5bcbca23dbc4d048517671de0f0555c654a8efb6
 psutil>=7.2.2
 requests>=2.34.2
 python-slugify>=9.1.3

@@ -1,236 +1,58 @@
-"""Chapter-local spread detection and common geometry, without output side effects.
-
-Sampling/scoring adapted from Mihon Desktop SharedSpreadMatching at
-3d7652e30698508aa0c17798104037708d879b02 (Apache-2.0).
-Modified: Python/Pillow sampling, independent opening/body detection and geometry.
-See third_party/mihon-desktop-NOTICE.txt and Apache-2.0.txt.
-"""
+"""Chapter-local pairing report adapter and common geometry."""
 
 from fractions import Fraction
 from math import ceil, floor
-from statistics import correlation, pvariance
 
+from comic_spread_matching import analyze_chapter
 from PIL import Image
-
-
-SAMPLE_POINTS = 50
-STRIP_WIDTH = 8
-
-
-def sample_edges(image):
-    """Return 50 white-composited RGB samples per edge in source orientation."""
-    width, height = image.size
-    edges = []
-    for x in (min(2, width - 1), max(0, width - 3)):
-        if 'I;16' in image.mode:
-            edges.append([(image.getpixel((x, i * height // SAMPLE_POINTS)) // 256,) * 3
-                          for i in range(SAMPLE_POINTS)])
-            continue
-        with image.crop((x, 0, x + 1, height)).convert('RGBA') as column:
-            edge = []
-            for i in range(SAMPLE_POINTS):
-                *rgb, alpha = column.getpixel((0, i * height // SAMPLE_POINTS))
-                edge.append(tuple((c * alpha + 255 * (255 - alpha) + 127) // 255 for c in rgb))
-            edges.append(edge)
-    return tuple(edges)
-
-
-def sample_strips(image, *, width=STRIP_WIDTH):
-    """Return 50 mean grayscale samples from each inner edge strip."""
-    image_width, height = image.size
-    strips = []
-    for box in ((0, 0, min(width, image_width), height),
-                (max(0, image_width - width), 0, image_width, height)):
-        strip = image.crop(box)
-        if 'I;16' in image.mode:
-            reduced = strip.resize((1, SAMPLE_POINTS), Image.Resampling.BOX)
-            samples = [reduced.getpixel((0, y)) // 256 for y in range(SAMPLE_POINTS)]
-        else:
-            rgba = strip.convert('RGBA')
-            white = Image.new('RGBA', rgba.size, 'white')
-            reduced = Image.alpha_composite(white, rgba).convert('L').resize(
-                (1, SAMPLE_POINTS), Image.Resampling.BOX)
-            samples = [reduced.getpixel((0, y)) for y in range(SAMPLE_POINTS)]
-        strips.append(samples)
-    return tuple(strips)
-
-
-def score_strips(earlier, later, direction, *, fallback=False):
-    """Return full-strip Pearson correlation when non-margin bins corroborate it."""
-    if direction not in ('rtl', 'ltr'):
-        raise ValueError('Pairing direction must be rtl or ltr')
-    first, second = (earlier[0], later[1]) if direction == 'rtl' else (earlier[1], later[0])
-    if len(first) != SAMPLE_POINTS or len(second) != SAMPLE_POINTS:
-        raise ValueError('Pairing requires 50 samples per strip')
-    if (all(sum(v > 220 for v in strip) >= 40 for strip in (first, second))
-            or all(sum(v < 50 for v in strip) >= 40 for strip in (first, second))):
-        return None
-    pairs = [(a, b) for a, b in zip(first, second) if 20 <= a <= 235 and 20 <= b <= 235]
-    if len(pairs) < 15:
-        return None
-
-    if sum(abs(a - b) for a, b in zip(first, second)) > (25 if fallback else 16) * SAMPLE_POINTS:
-        return None
-    a, b = zip(*pairs)
-    if pvariance(a) < 100 or pvariance(b) < 100 or correlation(a, b) < (.60 if fallback else .80):
-        return None
-    score = correlation(first, second)
-    return min(1, score) if score >= (.82 if fallback else .93) else None
-
-
-def score_edge_profiles(earlier, later, direction):
-    """Match narrow contours only when their brightness changes corroborate them."""
-    if direction not in ('rtl', 'ltr'):
-        raise ValueError('Pairing direction must be rtl or ltr')
-    first, second = (earlier[0], later[1]) if direction == 'rtl' else (earlier[1], later[0])
-    if len(first) != SAMPLE_POINTS or len(second) != SAMPLE_POINTS:
-        raise ValueError('Pairing requires 50 samples per edge profile')
-    if sum(abs(a - b) for a, b in zip(first, second)) > 16 * SAMPLE_POINTS:
-        return None
-    changes = [[b - a for a, b in zip(profile, profile[1:])] for profile in (first, second)]
-    active = [(index, a > 0) for index, (a, b) in enumerate(zip(*changes))
-              if abs(a) >= 10 and abs(b) >= 10 and a * b > 0]
-    # A single shared border or horizontal band is not independent artwork.
-    if (len(active) < 4 or active[-1][0] - active[0][0] < SAMPLE_POINTS // 4
-            or sum(a[1] != b[1] for a, b in zip(active, active[1:])) < 2):
-        return None
-    if min(pvariance(profile) for profile in (first, second, *changes)) < 100:
-        return None
-    if correlation(*changes) < .85:
-        return None
-    score = correlation(first, second)
-    return min(1, score) if score >= .95 else None
-
-
-def score_edges(earlier, later, direction):
-    """Return RGB distance (<30), or None for an unqualified adjacent edge."""
-    if direction not in ('rtl', 'ltr'):
-        raise ValueError('Pairing direction must be rtl or ltr')
-    first, second = (earlier[0], later[1]) if direction == 'rtl' else (earlier[1], later[0])
-    if len(first) != SAMPLE_POINTS or len(second) != SAMPLE_POINTS:
-        raise ValueError('Pairing requires 50 samples per edge')
-    total = 0
-    for a, b in zip(first, second):
-        total += sum(abs(x - y) for x, y in zip(a, b))
-        if total >= 30 * SAMPLE_POINTS:
-            return None
-    if all(sum(min(rgb) > 220 for rgb in edge) >= 40 for edge in (first, second)):
-        return None
-    if all(sum(max(rgb) < 50 for rgb in edge) >= 40 for edge in (first, second)):
-        return None
-    def variance(edge):
-        values = [.299 * r + .587 * g + .114 * b for r, g, b in edge]
-        mean = sum(values) / SAMPLE_POINTS
-        return sum((value - mean) ** 2 for value in values) / SAMPLE_POINTS
-    if variance(first) < 100 and variance(second) < 100:
-        return None
-    return total / SAMPLE_POINTS
-
-
-def _find_anchor(pages, direction):
-    """Find the first candidate in the strongest tier across these pages."""
-    if len(pages) < 2:
-        return None, None
-    anchor = anchor_index = None
-    previous = strip_previous = strip_anchor = strip_anchor_index = None
-    fallback_anchor = fallback_anchor_index = None
-    profile_previous = profile_anchor = profile_anchor_index = None
-    for index, (source_id, path) in enumerate(pages):
-        with Image.open(path) as image:
-            current = sample_edges(image)
-            current_strip = sample_strips(image) if strip_anchor is None else None
-            current_profile = (sample_strips(image, width=1)
-                               if strip_anchor is None and fallback_anchor is None
-                               and profile_anchor is None else None)
-        if previous is not None:
-            score = score_edges(previous, current, direction)
-            if score is not None:
-                anchor_index = index - 1
-                anchor = dict(source_ids=[pages[index - 1][0], source_id], score=score)
-                break
-            if strip_anchor is None:
-                strip_score = score_strips(strip_previous, current_strip, direction)
-                if strip_score is not None:
-                    strip_anchor = dict(source_ids=[pages[index - 1][0], source_id],
-                                        score=strip_score)
-                    strip_anchor_index = index - 1
-                elif fallback_anchor is None:
-                    fallback_score = score_strips(strip_previous, current_strip, direction, fallback=True)
-                    if fallback_score is not None:
-                        fallback_anchor = dict(source_ids=[pages[index - 1][0], source_id],
-                                               score=fallback_score, method='strip_fallback')
-                        fallback_anchor_index = index - 1
-            if strip_anchor is None and fallback_anchor is None and profile_anchor is None:
-                profile_score = score_edge_profiles(profile_previous, current_profile, direction)
-                if profile_score is not None:
-                    profile_anchor = dict(source_ids=[pages[index - 1][0], source_id],
-                                          score=profile_score, method='edge_profile')
-                    profile_anchor_index = index - 1
-        previous = current
-        profile_previous = current_profile
-        if strip_anchor is None:
-            strip_previous = current_strip
-    if anchor is None and strip_anchor is not None:
-        anchor_index = strip_anchor_index
-        anchor = dict(strip_anchor, method='strip')
-    elif anchor is None and fallback_anchor is not None:
-        anchor_index = fallback_anchor_index
-        anchor = fallback_anchor
-    elif anchor is None and profile_anchor is not None:
-        anchor_index = profile_anchor_index
-        anchor = profile_anchor
-    return anchor, anchor_index
 
 
 def analyze_chapters(chapters, target, direction, spreadshift=False):
     """Build an analyzing v3 report from (title, [(source_id, path), ...]).
 
     Caller excludes the independent cover and supplies CBZ chapter boundaries.
-    Only headers and the current adjacent pair's small samples are retained.
     """
     if direction not in ('rtl', 'ltr'):
         raise ValueError('Pairing direction must be rtl or ltr')
-    ordered = [(title, sorted(pages)) for title, pages in chapters]
+    ordered = [(title, list(pages)) for title, pages in chapters]
     if any(not pages for _, pages in ordered):
         raise ValueError('Pairing chapters must contain pages')
+    if any(type(source_id) is not int or source_id < 1
+           for _, pages in ordered for source_id, _ in pages):
+        raise ValueError('Source IDs must be positive integers')
+    for _, pages in ordered:
+        pages.sort(key=lambda page: page[0])
     ordered.sort(key=lambda chapter: chapter[1][0][0])
     source_ids = [source_id for _, pages in ordered for source_id, _ in pages]
-    if any(type(source_id) is not int or source_id < 1 for source_id in source_ids):
-        raise ValueError('Source IDs must be positive integers')
     if source_ids != sorted(set(source_ids)):
         raise ValueError('Chapter source ranges must be ordered and disjoint')
     report = dict(version=3, state='analyzing', target=list(target), direction=direction,
                   chapters=[], groups=[], pages=[])
     for chapter_id, (title, pages) in enumerate(ordered, 1):
-        wide = False
-        for _, path in pages:
-            with Image.open(path) as image:
-                wide |= image.width >= image.height
-        shift, anchor, opening_anchor = bool(spreadshift), None, None
-        if not wide:
-            opening_anchor, _ = _find_anchor(pages[:2], direction)
-            body_start = 2 if opening_anchor else 1
-            # shortcut: unmatched p2 is sampled twice; cache it if profiling shows a cost.
-            anchor, anchor_index = _find_anchor(pages[body_start:], direction)
-            if anchor is not None:
-                shift = bool((body_start + anchor_index) % 2)
-            elif opening_anchor is not None:
-                shift = False
+        source_ids = [source_id for source_id, _ in pages]
+        analysis = analyze_chapter([path for _, path in pages], direction=direction,
+                                   modes=['auto'], exhaustive=False)
+        pairing = analysis.get_pairing(mode='auto', spreadshift=bool(spreadshift))
+
+        def anchor_report(anchor):
+            if anchor is None:
+                return None
+            result = dict(source_ids=[source_ids[index] for index in anchor.pages], score=anchor.score)
+            if anchor.method.value != 'rgb':
+                result['method'] = anchor.method.value
+            return result
+
+        native = pairing.reason == 'wide_image'
         report['chapters'].append(dict(
-            id=chapter_id, title=title, source_ids=[page[0] for page in pages],
-            mode='native' if wide else 'paired', spreadshift=shift,
-            reason='wide_image' if wide else 'detected' if anchor else 'opening' if opening_anchor else 'spreadshift',
-            opening_anchor=opening_anchor, anchor=anchor))
-        index = 0
-        while index < len(pages):
-            paired = (not wide and not (shift and index == (2 if opening_anchor else 0))
-                      and index + 1 < len(pages))
-            count = 2 if paired else 1
+            id=chapter_id, title=title, source_ids=source_ids,
+            mode='native' if native else 'paired',
+            spreadshift=bool(spreadshift) if native else pairing.effective_spreadshift,
+            reason=pairing.reason, opening_anchor=anchor_report(pairing.opening_anchor),
+            anchor=anchor_report(pairing.body_anchor)))
+        for group in pairing.groups:
             report['groups'].append(dict(
                 id=len(report['groups']) + 1, chapter_id=chapter_id,
-                source_ids=[page[0] for page in pages[index:index + count]],
-                mode='native' if wide else 'paired' if paired else 'single'))
-            index += count
+                source_ids=[source_ids[index] for index in group.pages], mode=group.mode.value))
     return report
 
 

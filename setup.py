@@ -150,6 +150,7 @@ setuptools.setup(
     },
     packages=['kindlecomicconverter'],
     install_requires=[
+        'comic-spread-matching @ git+https://github.com/kevin823lin/comic-spread-matching.git@5bcbca23dbc4d048517671de0f0555c654a8efb6',
         'PySide6>=6.0.0',
         'Pillow>=9.3.0',
         'psutil>=5.9.5',
