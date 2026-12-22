@@ -1,12 +1,13 @@
 ![thumbnail](images/thumbnail.jpeg)
 
-[Title: Ubunchu! | Author: Hiroshi Seo | Publisher: ASCII MEDIA WORKS Inc.]
+[Title: Ubunchu! | Author: Hiroshi Seo | Publisher: ASCII MEDIA WORKS Inc. | License: Creative Commons]
 
 # KCC
 
 [![GitHub release](https://img.shields.io/github/release/ciromattia/kcc.svg)](https://github.com/ciromattia/kcc/releases)
 [![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/ciromattia/kcc/docker-publish.yml?label=docker%20build)](https://github.com/ciromattia/kcc/pkgs/container/kcc)
 [![Github All Releases](https://img.shields.io/github/downloads/ciromattia/kcc/total.svg)](https://github.com/ciromattia/kcc/releases)
+[![ko-fi](https://shields.io/badge/kofi-Support-ff5f5f?logo=ko-fi&style=flat)](https://ko-fi.com/eink_dude)
 
 
 **Kindle Comic Converter** optimizes black & white (or color) comics and manga for E-ink ereaders 
@@ -14,6 +15,8 @@ like Kindle, Kobo, ReMarkable, and more.
 Pages display in fullscreen without margins, 
 with proper fixed layout support.
 KCC runs on Windows, macOS, and Linux.
+
+It has been in continuous development since 2012 and is code signed on both Windows and macOS.
 
 This fork requires Python 3.11 or newer. Install its Python dependencies with
 `python -m pip install .` from the checkout. Windows 7 is not supported.
@@ -41,7 +44,7 @@ KCC's main goal is maximum image quality at significantly smaller file size. For
 3) fixes black levels to avoid gray/faded blacks found in many Kindle Store manga.
 (The original source was gray, KCC processing made it black.)
 
-![black](images/black_white2.jpeg)
+![black](images/black_white3.jpeg)
 
 [Title: Fire Force | Author: Atsushi Ohkubo | Publisher: Kodansha | Source: Humble Bundle]
 
@@ -195,9 +198,9 @@ You'll need to install various tools to access important but optional features. 
 
 ### KindleGen
 
-On Windows and macOS, install [Kindle Previewer](https://www.amazon.com/Kindle-Previewer/b?ie=UTF8&node=21381691011) and `kindlegen` will be autodetected from it.
+On Windows and macOS, install [Kindle Previewer](https://kdp.amazon.com/en_US/help/topic/G202131170) and `kindlegen` will be autodetected from it.
 
-If you have issues detecting it, get stuck on the MOBI conversion step, or use Linux AppImage or Flatpak, refer to the wiki: https://github.com/ciromattia/kcc/wiki/Installation#kindlegen
+If you have issues detecting it, have a legacy OS like Windows 7 or macOS 10.14, get stuck on the MOBI conversion step, or use Linux AppImage or Flatpak, refer to the wiki: https://github.com/ciromattia/kcc/wiki/Installation#kindlegen
 
 ### 7-Zip
 
@@ -346,6 +349,7 @@ OUTPUT SETTINGS:
                         Output generated file to specified directory or file
   -t TITLE, --title TITLE
                         Comic title [Default=filename or directory name]
+  --filename            Filename without the extension [Default=original filename]
   --metadatatitle       Write title using ComicInfo.xml or other embedded metadata. 0: Don't use Title from metadata 1: Combine Title with default schema 2: Use Title only [Default=0]
   --keepcomicinfo       Keep any original ComicInfo.xml files [Default=0]
   -a AUTHOR, --author AUTHOR

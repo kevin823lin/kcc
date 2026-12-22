@@ -43,13 +43,16 @@ from uuid import uuid4
 from natsort import natsort_keygen, ns, os_sort_keygen, os_sorted
 from packaging.version import Version
 from slugify import slugify as slugify_ext
+from PIL import __version__ as pillowVersion
+if Version(pillowVersion) < Version('11.3.0'):
+    import pillow_avif
+import pillow_jxl
 from PIL import Image, ImageFile, ImageOps
 from pathlib import Path
 from subprocess import STDOUT, PIPE, CalledProcessError
 from psutil import virtual_memory, disk_usage
 from html import escape as hescape
 import pymupdf
-from PySide6.QtCore import QCoreApplication
 
 from .shared import IMAGE_TYPES, getImageFileName, walkSort, walkLevel, sanitizeTrace, subprocess_run, dot_clean, get_contain_resolution
 from .comicarchive import SEVENZIP, available_archive_tools
@@ -62,7 +65,6 @@ from . import dualmetafix
 from . import metadata
 from .epub_helpers import finalize_epub
 from . import kindle
-from . import i18n
 from . import __version__
 
 
@@ -652,7 +654,6 @@ def buildEPUB(path, chapternames, tomenumber, ischunked, cover: image.Cover, ori
     if options.comicinfo_chapters:
         chapterlist = []
 
-        global_diff = 0
         diff_delta = 0
 
         # if split
@@ -664,13 +665,11 @@ def buildEPUB(path, chapternames, tomenumber, ischunked, cover: image.Cover, ori
 
         for aChapter in options.comicinfo_chapters:
             pageid = aChapter[0]
-            cur_diff = global_diff
-            global_diff = 0
-
-            for x in range(0, pageid + cur_diff + 1):
+            x = 0
+            while x < pageid:
                 if '-kcc-b' in filelist[x][1]:
                     pageid += diff_delta
-                    global_diff += diff_delta
+                x += 1
 
             filename = filelist[pageid][1]
             chapterlist.append((filelist[pageid][0].replace('Images', 'Text'), filename))
@@ -830,13 +829,13 @@ def imgDirectoryProcessing(path, job_progress=''):
 
         if GUI and not GUI.conversionAlive:
             rmtree(os.path.join(path, '..', '..'), True)
-            raise UserWarning(QCoreApplication.translate("KCCGUI", "Conversion interrupted."))
+            raise UserWarning("Conversion interrupted.")
         if len(workerOutput) > 0:
             rmtree(os.path.join(path, '..', '..'), True)
-            raise RuntimeError(i18n.tr_arg(QCoreApplication.translate("KCCGUI", "One of workers crashed. Maybe restart PC. Cause: %1"), workerOutput[0][0]), workerOutput[0][1])
+            raise RuntimeError("One of workers crashed. Maybe restart PC. Cause: %1 %2", workerOutput[0][0], workerOutput[0][1])
     else:
         rmtree(os.path.join(path, '..', '..'), True)
-        raise UserWarning(QCoreApplication.translate("KCCGUI", "C2E: Source directory is empty."))
+        raise UserWarning("C2E: Source directory is empty.")
 
 
 def imgFileProcessingTick(output):
@@ -1018,7 +1017,7 @@ def extract_page(vector):
             page = doc.load_page(i)
             image_list = page.get_images()
             if len(image_list) > 1:
-                raise UserWarning(QCoreApplication.translate("KCCGUI", "mupdf_pdf_extract_page_image() function can be used only with single image pages."))
+                raise UserWarning("mupdf_pdf_extract_page_image() function can be used only with single image pages.")
             if not image_list:
                 continue
             else:
@@ -1057,7 +1056,7 @@ def mupdf_pdf_process_pages_parallel(filename, output_dir, target_width, target_
     if not render:
         print('PDF input can also use legacy extract option if you have any problems')
         if GUI:
-            GUI.addMessage.emit(QCoreApplication.translate("KCCGUI", 'PDF input can also use legacy extract option if you have any problems')
+            GUI.addMessage.emit('PDF input can also use legacy extract option if you have any problems'
                                 , 'info', False)
             GUI.addMessage.emit('', '', False)
 
@@ -1109,7 +1108,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
     else:
         check_path = gettempdir()
 
-    DISK_WARNING = QCoreApplication.translate("KCCGUI", "Not enough disk space to perform conversion. Try Temp Directory option.")
+    DISK_WARNING = "Not enough disk space to perform conversion. Try Temp Directory option."
 
     if os.path.isdir(afile):
         if disk_usage(check_path)[2] < getDirectorySize(afile) * 2.5:
@@ -1120,7 +1119,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
             return workdir
         except Exception:
             rmtree(workdir, True)
-            raise UserWarning(QCoreApplication.translate("KCCGUI", "Failed to prepare a workspace."))
+            raise UserWarning("Failed to prepare a workspace.")
     elif os.path.isfile(afile):
         if space_plan is not None:
             space_plan.before_extract(afile, fullPath)
@@ -1135,7 +1134,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
                 pdf = pdfjpgextract.PdfJpgExtract(afile, fullPath)
                 njpg = pdf.extract()
                 if njpg == 0:
-                    raise UserWarning(QCoreApplication.translate("KCCGUI", "Failed to extract images from PDF file."))
+                    raise UserWarning("Failed to extract images from PDF file.")
                 return workdir
             target_width, target_height = options.profileData[1]
             if options.cropping == 1:
@@ -1148,7 +1147,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
                 mupdf_pdf_process_pages_parallel(afile, fullPath, target_width, target_height, options.pdfwidth)
             except Exception as e:
                 rmtree(path, True)
-                raise UserWarning(i18n.tr_arg(QCoreApplication.translate("KCCGUI", "Failed to extract images from PDF file. %1"), e))
+                raise UserWarning("Failed to extract images from PDF file. %1", str(e))
             return workdir
         else:
             if not os.path.exists(fullPath):
@@ -1243,7 +1242,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
             finally:
                 pass
     else:
-        raise UserWarning(QCoreApplication.translate("KCCGUI", "Failed to open source file/directory."))
+        raise UserWarning("Failed to open source file/directory.")
 
 
 def getOutputFilename(srcpath, wantedname, ext, tomenumber):
@@ -1261,12 +1260,12 @@ def getOutputFilename(srcpath, wantedname, ext, tomenumber):
     if wantedname:
         abs_path = os.path.abspath(options.output)
         if not os.path.exists(abs_path):
-            os.mkdir(abs_path)
+            os.makedirs(abs_path, exist_ok=True)
     else:
         abs_path = source_path.parent
 
-    if options.title != 'defaulttitle':
-        name = options.title
+    if options.filename:
+        name = KOBO_TOUCH_DRIVER_REGEX.sub('_', options.filename)
     else:
         if source_path.is_file():
             name = source_path.stem
@@ -1527,7 +1526,7 @@ def chunk_directory(path, chapternames=None):
             path.append(tome)
         return path
     else:
-        raise UserWarning(QCoreApplication.translate("KCCGUI", 'Unsupported directory structure.'))
+        raise UserWarning('Unsupported directory structure.')
 
 
 def processedPageGroups(files):
@@ -1647,27 +1646,27 @@ def detectSuboptimalProcessing(tmppath, orgpath):
                 except Exception as err:
                     rmtree(os.path.join(tmppath, '..', '..'), True)
                     if 'decoder' in str(err) and 'not available' in str(err):
-                        raise RuntimeError(QCoreApplication.translate("KCCGUI", 'Pillow was compiled without JPG and/or PNG decoder.'))
+                        raise RuntimeError('Pillow was compiled without JPG and/or PNG decoder.')
                     else:
-                        raise RuntimeError(i18n.tr_arg(QCoreApplication.translate("KCCGUI", 'Image file %1 is corrupted. Error: %2'), pathOrg, str(err)))
+                        raise RuntimeError('Image file %1 is corrupted. Error: %2', pathOrg, str(err))
             else:
                 try:
                     if os.path.exists(os.path.join(root, name)):
                         os.remove(os.path.join(root, name))
                 except OSError as e:
-                    raise RuntimeError(i18n.tr_arg(QCoreApplication.translate("KCCGUI", '%1: %2'), name, e))
+                    raise RuntimeError(f"{name}: {e}")
     if alreadyProcessed:
         print("WARNING: Source files are probably created by KCC. The second conversion will decrease quality.")
         if GUI:
-            GUI.addMessage.emit(QCoreApplication.translate("KCCGUI", 'Source files are probably created by KCC. The second conversion will decrease quality.')
+            GUI.addMessage.emit('Source files are probably created by KCC. The second conversion will decrease quality.'
                                 , 'warning', False)
             GUI.addMessage.emit('', '', False)
     if imageSmaller > imageNumber * 0.25 and not options.upscale and not options.stretch and not options.profile.startswith('KS'):
         print("WARNING: More than 25% of images are smaller than target device resolution. "
               "Consider enabling stretching or upscaling to improve readability.")
         if GUI:
-            GUI.addMessage.emit(QCoreApplication.translate("KCCGUI", 'More than 25% of images are smaller than target device resolution.'), 'warning', False)
-            GUI.addMessage.emit(QCoreApplication.translate("KCCGUI", 'Consider enabling stretching or upscaling to improve readability.'), 'warning', False)
+            GUI.addMessage.emit('More than 25% of images are smaller than target device resolution.', 'warning', False)
+            GUI.addMessage.emit('Consider enabling stretching or upscaling to improve readability.', 'warning', False)
             GUI.addMessage.emit('', '', False)
 
 
@@ -1755,6 +1754,8 @@ def makeParser():
                                 help="Output generated file to specified directory or file")
     output_options.add_argument("-t", "--title", action="store", dest="title", default="defaulttitle",
                                 help="Comic title [Default=filename or directory name]")
+    output_options.add_argument("--filename", action="store", dest="filename", default="",
+                                help="filename without the extension [Default=original filename]")
     output_options.add_argument("--metadatatitle", type=int, dest="metadatatitle", default=0,
                                 help="Write title using ComicInfo.xml or other embedded metadata. 1: Combine Title with default schema "
                                      "2: Use Title only")
@@ -1877,7 +1878,7 @@ def checkOptions(options):
         options.noKepub = True
 
     if not options.iskindle and ('MOBI' in options.format or 'EPUB-200MB' in options.format or 'KFX' in options.format):
-        raise UserWarning(QCoreApplication.translate("KCCGUI", 'MOBI/Send to Kindle not supported for non-Kindle profiles'))
+        raise UserWarning('MOBI/Send to Kindle not supported for non-Kindle profiles')
 
     if options.format == 'PDF-200MB':
         options.targetsize = 195
@@ -2043,19 +2044,20 @@ def _detectKindleGen(GUI=None):
                 versionCheck = line.split('V')[1].split(' ')[0]
                 if Version(versionCheck) < Version('2.9'):
                     if GUI:
-                        GUI.addMessage.emit(QCoreApplication.translate("KCCGUI", 'Your <a href="https://www.amazon.com/b?node=23496309011">KindleGen</a>'
-                                       ' is outdated! MOBI conversion might fail.'), 'warning', False)
+                        GUI.showDialog('Your <a href="https://www.amazon.com/b?node=23496309011">KindleGen</a>'
+                                       ' is outdated! MOBI conversion might fail.', 'error')
                 break
         return True
     except (FileNotFoundError, CalledProcessError):
         print('ERROR: KindleGen is missing!')
         return False
     except (OSError, Exception) as e:
-        print(f"kindlegen: {e.strerror}")
+        print(f"kindlegen: {str(e)}")
         print('Re-install or re-open Rosetta/Kindle Previewer/other Intel app?')
         if GUI:
-            error = i18n.tr_arg(QCoreApplication.translate("KCCGUI", "kindlegen: %1\n\n Re-install or re-open Rosetta/Kindle Previewer/other Intel app?"), e.strerror)
-            GUI.showDialog(error, 'error')
+            GUI.showDialog("kindlegen: %1\n\n Re-install or re-open Rosetta/Kindle Previewer/other Intel app?",
+                           'error',
+                           str(e))
         return False
 
 def checkPre(source='KCC-'):
@@ -2069,7 +2071,7 @@ def makeFusion(sources: List[str], qtgui=None):
     global GUI
     GUI = qtgui
     if len(sources) < 2:
-        raise UserWarning(QCoreApplication.translate("KCCGUI", 'Fusion requires at least 2 sources. Did you forget to uncheck fusion?'))
+        raise UserWarning('Fusion requires at least 2 sources. Did you forget to uncheck fusion?')
     start = perf_counter()
     first_path = Path(sources[0])
 

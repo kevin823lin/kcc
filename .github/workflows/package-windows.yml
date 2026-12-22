@@ -33,18 +33,18 @@ jobs:
             requirements: requirements.txt
           - entry: kcc-c2e
             command: build_c2e
-            requirements: requirements.txt
+            requirements: requirements-docker.txt
           - entry: kcc-c2p
             command: build_c2p
-            requirements: requirements.txt
+            requirements: requirements-docker.txt
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          # new enough to not worry about emudhra
-          python-version: 3.13.17
+          python-version: 3.13
+          check-latest: true
           cache: 'pip'
       - name: Install dependencies
         env:
@@ -53,8 +53,6 @@ jobs:
           python -m pip install --upgrade pip certifi
           pip install -r ${{ matrix.requirements }}
           pip install pyinstaller --no-binary pyinstaller
-          .\gen_ui_files.bat
-          python -c "from PySide6.QtWidgets import QStyleFactory;print(QStyleFactory.keys())"
       - name: build binary
         run: |
           python setup.py ${{ matrix.command }}
@@ -65,7 +63,7 @@ jobs:
           name: windows-build-${{ runner.arch }}-${{ matrix.entry }}
           path: dist/*.exe
       - id: optional_step_id
-        uses: signpath/github-action-submit-signing-request@v3.0
+        uses: signpath/github-action-submit-signing-request@v3.1
         if: ${{ github.repository == 'ciromattia/kcc' }}
         with:
          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'

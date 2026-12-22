@@ -4,8 +4,9 @@ comic-spread-matching==0.1.2
 psutil>=7.2.2
 requests>=2.34.2
 python-slugify>=9.1.3
-packaging>=26.2
+packaging
 mozjpeg-lossless-optimization>=1.2.0
 natsort>=8.4.0
 numpy<2
 PyMuPDF==1.25.5
+pillow-jxl-plugin
