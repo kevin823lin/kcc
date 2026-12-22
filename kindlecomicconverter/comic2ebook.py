@@ -1081,7 +1081,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
             raise ValueError('Only an owned fusion directory can be consumed.')
         parent = os.path.dirname(os.path.abspath(afile)) if options.tempdir else gettempdir()
         if space_plan is None and disk_usage(parent)[2] < getDirectorySize(afile) * 1.2:
-            raise UserWarning(QCoreApplication.translate("KCCGUI", "Not enough disk space to perform conversion."))
+            raise UserWarning("Not enough disk space to perform conversion.")
         workdir = mkdtemp('', 'KCC-', parent)
         fullPath = os.path.join(workdir, 'OEBPS', 'Images')
         try:
@@ -1092,7 +1092,7 @@ def getWorkFolder(afile, options, workdir=None, owned_fusion=False):
             return workdir
         except Exception as exc:
             rmtree(workdir, True)
-            raise UserWarning(QCoreApplication.translate("KCCGUI", "Failed to prepare a workspace.")) from exc
+            raise UserWarning("Failed to prepare a workspace.") from exc
 
     if not workdir:
         if options.tempdir:

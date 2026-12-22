@@ -16,7 +16,7 @@ class OutputFilenameTests(unittest.TestCase):
         self.source = self.root / '1.cbz'
         self.source.touch()
         self.options = SimpleNamespace(folder_output=False, profile='KoLC', format='EPUB',
-                                       noKepub=False, output=str(self.root), title='漫畫:測試')
+                                       noKepub=False, output=str(self.root), title='漫畫:測試', filename='')
         options = patch.object(c2e, 'options', self.options, create=True)
         options.start()
         self.addCleanup(options.stop)
@@ -31,16 +31,17 @@ class OutputFilenameTests(unittest.TestCase):
         path.name.encode('utf-8')
         return path
 
-    def test_short_title_keeps_upstream_naming(self):
-        for title, name in (('漫畫:測試', '漫畫_測試'), ('Book.', 'Book.'), ('Book ', 'Book ')):
-            with self.subTest(title=title):
-                self.options.title = title
+    def test_filename_is_independent_of_metadata_title(self):
+        self.assertEqual(self.output().name, '1.kepub.epub')
+        for filename, name in (('book', 'book'), ('漫畫:測試', '漫畫_測試'), ('Book.', 'Book.'), ('Book ', 'Book ')):
+            with self.subTest(filename=filename):
+                self.options.filename = filename
                 self.assertEqual(self.output(' 2').name, name + ' 2.kepub.epub')
-                self.assertEqual(self.options.title, title)
+                self.assertEqual(self.options.title, '漫畫:測試')
 
     def test_long_unicode_title_preserves_metadata_and_suffixes(self):
         title = '漫' + '😀' * 140
-        self.options.title = title
+        self.options.filename = self.options.title = title
         for no_kepub in (False, True):
             self.options.noKepub = no_kepub
             for tome in ('', ' 12'):
@@ -54,7 +55,7 @@ class OutputFilenameTests(unittest.TestCase):
                     self.assertEqual(self.options.title, title)
 
     def test_long_title_collisions_keep_all_outputs_through_two_digit_counter(self):
-        self.options.title = 'A' * 246
+        self.options.filename = 'A' * 246
         outputs = []
         for index in range(12):
             path = self.output(' 12')
@@ -81,7 +82,7 @@ class OutputFilenameTests(unittest.TestCase):
     def test_mobi_and_epub_collisions_are_both_preserved(self):
         self.options.profile = 'KPW5'
         self.options.format = 'MOBI'
-        self.options.title = 'A' * 251
+        self.options.filename = 'A' * 251
         first = self.output()
         mobi = first.with_suffix('.mobi')
         mobi.write_bytes(b'old mobi')

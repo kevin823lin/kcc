@@ -165,6 +165,21 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(c2e.main(['--filefusion', *map(str, sources)]), 0)
         make_book.assert_called_once_with(fused, None, owned_fusion=True)
 
+    def test_bookmark_after_several_split_spreads_targets_original_page(self):
+        work, images = self.image_tree()
+        for page in range(1, 8):
+            for suffix in (('-kcc-a', '-kcc-b') if page in (1, 2, 3, 5) else ('',)):
+                (images / f'{page}{suffix}.jpg').touch()
+        self.options.comicinfo_chapters = [(6, 'Seventh')]
+        self.options.splitter = 0
+        self.options.covers = []
+        self.options.title = 'Book'
+        self.options.kindle_scribe_azw3 = self.options.iskindle = self.options.isKobo = False
+        with patch.object(c2e, 'buildHTML', side_effect=lambda path, name, _: (path, name)), \
+                patch.object(c2e, 'buildOPF'):
+            c2e.buildEPUB(str(work), {}, 1, False, None, 'source.cbz')
+        self.assertIn('Text/7.xhtml', (work / 'OEBPS/toc.ncx').read_text(encoding='utf-8'))
+
     def test_decimal_and_integer_page_order(self):
         source = self.root / 'pages'
         source.mkdir()
