@@ -191,6 +191,29 @@ class MigrationTests(unittest.TestCase):
         actual = [p.read_text() for p in sorted(source.iterdir())]
         self.assertEqual(actual, ['1.jpg', '2.jpg', '10.jpg', '24.05.jpg', '24.1.jpg'])
 
+    def test_only_final_fusion_epub_uses_short_chapter_ids_on_short_paths(self):
+        for fmt, fusion, prefix, expected in (
+            ('EPUB', True, 'kcc', ['c0001', 'c0002']),
+            ('EPUB', True, 'fusion', ['01-first', '02-second']),
+            ('EPUB', False, 'kcc', ['01-first', '02-second']),
+            ('KFX', True, 'kcc', ['01-first', '02-second']),
+            ('CBZ', True, 'kcc', ['01-first', '02-second']),
+        ):
+            with self.subTest(fmt=fmt, fusion=fusion, prefix=prefix):
+                args = ['-p', 'KPW5', '-f', fmt] + (['--filefusion'] if fusion else [])
+                options = c2e.checkOptions(c2e.makeParser().parse_args(args))
+                if fmt == 'KFX':
+                    self.assertEqual(options.format, 'EPUB')
+                    self.assertTrue(options.kfx)
+                images = self.root / f'{fmt}-{fusion}-{prefix}'
+                titles = ['01-first', '02-second']
+                for title in reversed(titles):
+                    self.write_page(images / title, 'page.jpg', 10)
+                chapters, cover = c2e.sanitizeTree(str(images), options, prefix)
+                self.assertEqual(chapters, dict(zip(expected, titles)))
+                self.assertEqual(Path(cover), images / expected[0] / f'{prefix}-0001.jpg')
+                self.assertTrue((images / expected[1] / f'{prefix}-0002.jpg').is_file())
+
     @unittest.skipUnless(os.name == 'nt', 'Windows path policy')
     def test_long_transliterated_slug_is_shortened_before_rename_and_keeps_order(self):
         work, images = self.image_tree()

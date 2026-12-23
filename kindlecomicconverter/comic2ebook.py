@@ -1425,6 +1425,9 @@ def sanitizeTree(filetree, options, prefix='kcc'):
     chapterNames = {}
     page = 1
     cover_path = None
+    # Only checked book options have kfx. KFX also uses EPUB internally.
+    fusion_epub = (prefix == 'kcc' and getattr(options, 'kfx', None) is False
+                   and options.filefusion and options.format == 'EPUB')
     for root, dirs, files in os.walk(filetree):
         files.sort(key=IMAGE_SORT_KEY)
         for name in files:
@@ -1440,16 +1443,17 @@ def sanitizeTree(filetree, options, prefix='kcc'):
                 os.replace(key, newKey)
             if not cover_path:
                 cover_path = newKey
-        is_natural_sorted = False
-        if os_sorted(dirs) == sorted(dirs):
-            is_natural_sorted = True
+        short = fusion_epub and root == os.fspath(filetree)
+        is_natural_sorted = not short and os_sorted(dirs) == sorted(dirs)
         dirs.sort(key=OS_SORT_KEY)
-        slugs = [slugify(name, options, is_natural_sorted) for name in dirs]
-        if os.name == 'nt' and any(
+        if not short:
+            slugs = [slugify(name, options, is_natural_sorted) for name in dirs]
+            short = os.name == 'nt' and any(
                 len(os.path.join(root, slug)) + 32 > 220 or any(
                     len(os.path.join(root, slug, os.path.relpath(os.path.join(child, file), os.path.join(root, name)))) > 220
                     for child, _, descendants in os.walk(os.path.join(root, name)) for file in descendants)
-                for name, slug in zip(dirs, slugs)):
+                for name, slug in zip(dirs, slugs))
+        if short:
             # Shorten all siblings together so later natural sorting keeps their order.
             short_prefix = 'c'
             while any(name.casefold().startswith(short_prefix) for name in [*dirs, *chapterNames]):
